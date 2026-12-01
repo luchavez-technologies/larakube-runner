@@ -9,7 +9,7 @@ ARG LARAKUBE_CLI_SHA256_ARM64=
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl jq openssh-client openssl unzip; \
+    apt-get install -y --no-install-recommends awscli ca-certificates curl jq openssh-client openssl unzip; \
     work="$(mktemp -d)"; cd "$work"; \
     arch="${TARGETARCH:-$(dpkg --print-architecture)}"; \
     curl -fsSLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_${arch}.tar.gz"; \

@@ -14,7 +14,7 @@ FROM php:8.5-cli-trixie
 
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends ca-certificates curl jq openssh-client openssl libicu-dev libzip-dev; \
+    apt-get install -y --no-install-recommends awscli ca-certificates curl jq openssh-client openssl libicu-dev libzip-dev; \
     docker-php-ext-install -j"$(nproc)" intl bcmath zip pcntl; \
     apt-get purge -y libicu-dev libzip-dev; apt-get install -y --no-install-recommends libicu76 libzip5; \
     apt-get autoremove -y; rm -rf /var/lib/apt/lists/*; \
