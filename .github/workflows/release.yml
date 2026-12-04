@@ -3,19 +3,22 @@ name: release
 # The disposable job image LaraKube Cloud runs for each server operation.
 #   push to main (image files)  → canary, with the CLI's canary build in it
 #   every Monday                → the same, so Debian security updates reach it
-#   manual, channel canary      → the same, for picking up a new CLI canary
-#   manual, channel stable      → a dated, immutable tag with the CLI's latest stable release
-# Production pins an image digest. Local and staging may follow canary.
+#   every hour                  → stable, only when the CLI's newest release has no image yet
+#   manual, channel canary      → the same as a push, for picking up a new CLI canary
+#   manual, channel stable      → stable for the CLI's newest release, even if it already has one
+# Stable pushes vYYYY.MM.DD, cli-<version> and the moving `stable` tag. Cloud resolves
+# `stable` to a digest and runs only digests (ADR 0046); local and staging follow canary.
 on:
   push:
     branches: [main]
     paths: [Dockerfile, entrypoint.sh, ssh_config, scripts/**, .github/workflows/release.yml]
   schedule:
     - cron: '47 5 * * 1'
+    - cron: '23 * * * *'
   workflow_dispatch:
     inputs:
       channel:
-        description: 'canary, or stable for a dated immutable tag'
+        description: 'canary, or stable for the CLI newest release'
         type: choice
         options: [canary, stable]
         default: canary
@@ -31,7 +34,35 @@ env:
   IMAGE: ghcr.io/luchavez-technologies/larakube-runner
 
 jobs:
+  decide:
+    runs-on: ubuntu-24.04
+    outputs:
+      channel: ${{ steps.decide.outputs.channel }}
+      build: ${{ steps.decide.outputs.build }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SCHEDULE: ${{ github.event.schedule }}
+      INPUT_CHANNEL: ${{ inputs.channel }}
+    steps:
+      - name: Decide what to build
+        id: decide
+        run: |
+          channel="${INPUT_CHANNEL:-canary}"
+          build=true
+          if [ "$SCHEDULE" = '23 * * * *' ]; then
+            channel=stable
+            cli="$(gh release view --repo luchavez-technologies/larakube-cli --json tagName -q .tagName)"
+            if docker buildx imagetools inspect "$IMAGE:cli-$cli" >/dev/null 2>&1; then
+              build=false
+              echo "$IMAGE:cli-$cli already exists; nothing to build."
+            fi
+          fi
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: decide
+    if: needs.decide.outputs.build == 'true'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -40,7 +71,7 @@ jobs:
       attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
-      CHANNEL: ${{ inputs.channel || 'canary' }}
+      CHANNEL: ${{ needs.decide.outputs.channel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,7 +82,7 @@ jobs:
         run: |
           if [ "$CHANNEL" = stable ]; then
             cli="$(gh release view --repo luchavez-technologies/larakube-cli --json tagName -q .tagName)"
-            tags="$IMAGE:v$(date -u +%Y.%m.%d)"
+            tags="$IMAGE:v$(date -u +%Y.%m.%d),$IMAGE:cli-$cli,$IMAGE:stable"
           else
             cli=canary
             tags="$IMAGE:canary,$IMAGE:canary-${GITHUB_SHA::12}"
@@ -120,4 +151,4 @@ jobs:
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
         run: |
-          echo "Pin this in production: \`$IMAGE@$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Pushed \`$IMAGE@$DIGEST\`. Cloud records stable images by itself (runner:sync); pin a digest only to override." >> "$GITHUB_STEP_SUMMARY"
