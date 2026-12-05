@@ -4,7 +4,8 @@
 #   scripts/dev.sh build [--cli=PATH] [--without=app1,app2]
 #       Builds larakube-runner:dev from a LaraKube CLI checkout (default: ../cli). --without drops those
 #       apps' built-in templates, so the runner must download them, and tags the image
-#       larakube-runner:dev-no-<apps>.
+#       larakube-runner:dev-no-<apps>. It then loads the image into the current kubectl context's
+#       cluster when its nodes run as Docker containers (Kiri, kind, k3d).
 #
 #   scripts/dev.sh test-fetch <app> [--image=TAG] [--key=KEY_ID:BASE64_PUBLIC_KEY]
 #       Runs `templates:fetch <app>` in a pod shaped like a real runner Job (same namespace, user,
@@ -13,7 +14,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-context="${KUBE_CONTEXT:-orbstack}"
+context="${KUBE_CONTEXT:-$(kubectl config current-context 2>/dev/null || echo kiri)}"
 namespace="${LARAKUBE_JOBS_NAMESPACE:-larakube-jobs}"
 cloud_url="${LARAKUBE_RUNNER_CLOUD_URL:-http://web.cloud-local.svc.cluster.local}"
 
@@ -49,6 +50,24 @@ build() {
     (cd "$cli" && rsync -a ${excludes[@]+"${excludes[@]}"} larakube composer.json app bootstrap config resources vendor "$copy/")
     docker build -f "$here/Dockerfile.dev" --build-context "cli=$copy" -t "$tag" "$here"
     echo "Built $tag"
+    load_into_cluster "$tag"
+}
+
+# Runner Jobs use imagePullPolicy: Never, so the image must be in the cluster's own image store.
+# Clusters that run their nodes as Docker containers (Kiri, kind, k3d) keep a separate containerd
+# per node: import into each node container, found by its hostname matching a Kubernetes node.
+# Clusters that share Docker's images (OrbStack, Docker Desktop) have no such container: nothing to do.
+load_into_cluster() {
+    local tag="$1" node container loaded=0
+    for node in $(kubectl --context "$context" get nodes -o jsonpath='{.items[*].metadata.name}' 2>/dev/null); do
+        container="$(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{.Config.Hostname}}' 2>/dev/null \
+            | awk -v n="$node" '$2 == n || $1 == "/"n {sub("/", "", $1); print $1; exit}')"
+        [ -n "$container" ] || continue
+        docker save "$tag" | docker exec -i "$container" ctr -n k8s.io images import - >/dev/null
+        echo "Imported $tag into node $node ($container)"
+        loaded=1
+    done
+    [ "$loaded" = 1 ] || echo "No node containers found; assuming the cluster shares Docker's images"
 }
 
 test_fetch() {
