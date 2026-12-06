@@ -48,7 +48,9 @@ build() {
     fi
 
     (cd "$cli" && rsync -a ${excludes[@]+"${excludes[@]}"} larakube composer.json app bootstrap config resources vendor "$copy/")
-    docker build -f "$here/Dockerfile.dev" --build-context "cli=$copy" -t "$tag" "$here"
+    # --load: a docker-container builder keeps its result in its own cache unless asked to load it,
+    # and the cluster import below would then pick up an older image with the same tag.
+    docker build --load -f "$here/Dockerfile.dev" --build-context "cli=$copy" -t "$tag" "$here"
     echo "Built $tag"
     load_into_cluster "$tag"
 }
