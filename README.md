@@ -2,7 +2,7 @@
 
 The disposable job image LaraKube Cloud runs for each server operation. It runs one allow-listed LaraKube CLI command, keeps credentials out of pod logs, and posts a signed result.
 
-Production must pin an image digest. Local and staging may follow `canary`.
+Production must pin an image digest (`main` builds `stable`). Local and staging follow `canary` (`develop` builds `canary`).
 
 ```
 ghcr.io/luchavez-technologies/larakube-runner:canary

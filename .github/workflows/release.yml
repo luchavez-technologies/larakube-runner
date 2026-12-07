@@ -1,16 +1,17 @@
 name: release
 
 # The disposable job image LaraKube Cloud runs for each server operation.
-#   push to main (image files)  → canary, with the CLI's canary build in it
-#   every Monday                → the same, so Debian security updates reach it
-#   every hour                  → stable, only when the CLI's newest release has no image yet
-#   manual, channel canary      → the same as a push, for picking up a new CLI canary
-#   manual, channel stable      → stable for the CLI's newest release, even if it already has one
+#   push to develop             → canary, with the CLI's canary build in it
+#   push to main                → stable, with the CLI's newest stable release
+#   every Monday                → canary (from develop), so Debian security updates reach it
+#   every hour                  → stable safety net, when the CLI's newest release has no image yet
+#   manual, channel canary      → picks up a new CLI canary build
+#   manual, channel stable      → builds stable for the CLI's newest release immediately
 # Stable pushes vYYYY.MM.DD, cli-<version> and the moving `stable` tag. Cloud resolves
 # `stable` to a digest and runs only digests (ADR 0046); local and staging follow canary.
 on:
   push:
-    branches: [main]
+    branches: [develop, main]
     paths: [Dockerfile, entrypoint.sh, ssh_config, scripts/**, .github/workflows/release.yml]
   schedule:
     - cron: '47 5 * * 1'
@@ -43,19 +44,27 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       SCHEDULE: ${{ github.event.schedule }}
       INPUT_CHANNEL: ${{ inputs.channel }}
+      REF_NAME: ${{ github.ref_name }}
     steps:
       - name: Decide what to build
         id: decide
         run: |
-          channel="${INPUT_CHANNEL:-canary}"
           build=true
-          if [ "$SCHEDULE" = '23 * * * *' ]; then
+          if [ -n "$INPUT_CHANNEL" ]; then
+            channel="$INPUT_CHANNEL"
+          elif [ "$SCHEDULE" = '23 * * * *' ]; then
             channel=stable
             cli="$(gh release view --repo luchavez-technologies/larakube-cli --json tagName -q .tagName)"
             if docker buildx imagetools inspect "$IMAGE:cli-$cli" >/dev/null 2>&1; then
               build=false
               echo "$IMAGE:cli-$cli already exists; nothing to build."
             fi
+          elif [ "$SCHEDULE" = '47 5 * * 1' ]; then
+            channel=canary
+          elif [ "$REF_NAME" = 'main' ]; then
+            channel=stable
+          else
+            channel=canary
           fi
           echo "channel=$channel" >> "$GITHUB_OUTPUT"
           echo "build=$build" >> "$GITHUB_OUTPUT"
@@ -75,6 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'schedule' && needs.decide.outputs.channel == 'canary' && 'develop' || github.ref }}
           persist-credentials: false
 
       - name: Pick the CLI build and verify its checksums
