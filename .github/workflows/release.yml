@@ -124,6 +124,15 @@ jobs:
       - name: Smoke test
         run: scripts/smoke.sh larakube-runner:smoke
 
+      # LaraKube Cloud reads this label and only sends an install down the signed-release path when
+      # this runner's CLI trusts the release's key. A CLI without templates:keys trusts none.
+      - name: Read the signing keys the CLI trusts
+        id: keys
+        run: |
+          keys=$(docker run --rm --entrypoint larakube larakube-runner:smoke templates:keys --json 2>/dev/null | jq -r '.keys // [] | join(",")' || true)
+          echo "Trusted signing keys: ${keys:-none}"
+          echo "trusted=$keys" >> "$GITHUB_OUTPUT"
+
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -146,6 +155,7 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             dev.larakube.cli.version=${{ steps.target.outputs.cli }}
+            dev.larakube.cli.trusted-keys=${{ steps.keys.outputs.trusted }}
           build-args: |
             LARAKUBE_CLI_VERSION=${{ steps.target.outputs.cli }}
             LARAKUBE_CLI_SHA256_AMD64=${{ steps.target.outputs.amd64 }}
