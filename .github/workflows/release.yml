@@ -154,8 +154,8 @@ jobs:
             org.opencontainers.image.description=Disposable job image for LaraKube Cloud
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            dev.larakube.cli.version=${{ steps.target.outputs.cli }}
-            dev.larakube.cli.trusted-keys=${{ steps.keys.outputs.trusted }}
+            app.larakube.cli.version=${{ steps.target.outputs.cli }}
+            app.larakube.cli.trusted-keys=${{ steps.keys.outputs.trusted }}
           build-args: |
             LARAKUBE_CLI_VERSION=${{ steps.target.outputs.cli }}
             LARAKUBE_CLI_SHA256_AMD64=${{ steps.target.outputs.amd64 }}
