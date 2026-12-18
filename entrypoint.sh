@@ -10,7 +10,7 @@ verb="${1:-}"
 [ "$#" -gt 0 ] && shift
 
 case "$verb" in
-    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:app:package | cloud:app:env | cloud:repo:files | cloud:repo:questions | cloud:suite:run) ;;
+    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run) ;;
     *) fail "verb not allowed: ${verb:-none}" ;;
 esac
 
