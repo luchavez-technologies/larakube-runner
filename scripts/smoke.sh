@@ -22,7 +22,7 @@ docker run --rm --entrypoint bash "$image" -c '
     ssh -V
     larakube --version | tail -1
     commands="$(larakube list --raw)"
-    for verb in cloud:create cloud:init cloud:destroy cloud:ssh-keys:sync cloud:access:connect cloud:access:disconnect cloud:apps:pause cloud:apps:resume cloud:apps:restart cloud:apps:run cloud:apps:terminal cloud:apps:update cloud:dns:connect cloud:dns:disconnect cloud:dns:tls cloud:guest:remove cloud:guest:show cloud:guest:quota cloud:apps:handover cloud:apps:handback cloud:app:package cloud:repo:files cloud:repo:questions cloud:cluster:tidy cloud:cluster:tidy:apply; do
+    for verb in cloud:create cloud:init cloud:destroy cloud:ssh-keys:sync cloud:access:connect cloud:access:disconnect cloud:apps:pause cloud:apps:resume cloud:apps:restart cloud:apps:run cloud:apps:terminal cloud:apps:files:list cloud:apps:files:push cloud:apps:files:remove cloud:apps:env cloud:apps:env:set cloud:apps:update cloud:dns:connect cloud:dns:disconnect cloud:dns:tls cloud:guest:remove cloud:guest:show cloud:guest:quota cloud:apps:handover cloud:apps:handback cloud:app:package cloud:repo:files cloud:repo:questions cloud:cluster:tidy cloud:cluster:tidy:apply; do
         grep -q "^$verb " <<< "$commands" || { echo "missing command: $verb" >&2; exit 1; }
     done
 '
