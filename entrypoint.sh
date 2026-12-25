@@ -10,7 +10,7 @@ verb="${1:-}"
 [ "$#" -gt 0 ] && shift
 
 case "$verb" in
-    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:apps:restart | cloud:apps:run | cloud:apps:terminal | cloud:apps:files:list | cloud:apps:files:push | cloud:apps:files:remove | cloud:apps:env | cloud:apps:env:set | cloud:apps:update | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:guest:quota | cloud:apps:handover | cloud:apps:handback | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run | cloud:cluster:tidy | cloud:cluster:tidy:apply) ;;
+    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:apps:restart | cloud:apps:run | cloud:apps:terminal | cloud:apps:files:list | cloud:apps:files:push | cloud:apps:files:remove | cloud:apps:env | cloud:apps:env:set | cloud:apps:parts | cloud:apps:update | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:guest:quota | cloud:apps:handover | cloud:apps:handback | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run | cloud:cluster:tidy | cloud:cluster:tidy:apply) ;;
     *) fail "verb not allowed: ${verb:-none}" ;;
 esac
 
