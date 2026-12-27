@@ -34,7 +34,8 @@ RUN set -eux; \
 
 COPY ssh_config /etc/ssh/ssh_config.d/larakube.conf
 COPY entrypoint.sh /usr/local/bin/larakube-runner
-RUN chmod 0644 /etc/ssh/ssh_config.d/larakube.conf && chmod 0755 /usr/local/bin/larakube-runner
+COPY export.sh /usr/local/bin/larakube-runner-export
+RUN chmod 0644 /etc/ssh/ssh_config.d/larakube.conf && chmod 0755 /usr/local/bin/larakube-runner /usr/local/bin/larakube-runner-export
 
 USER 10001:10001
 WORKDIR /home/runner

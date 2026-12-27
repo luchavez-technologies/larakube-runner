@@ -25,6 +25,7 @@ RUN set -eux; \
 COPY --from=runner /usr/local/bin/tofu /usr/local/bin/kubectl /usr/local/bin/
 COPY --from=runner /etc/ssh/ssh_config.d/larakube.conf /etc/ssh/ssh_config.d/larakube.conf
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/larakube-runner
+COPY --chmod=0755 export.dev.sh /usr/local/bin/larakube-runner-export
 
 # Only what the CLI needs at runtime from the checkout.
 COPY --from=cli larakube composer.json /opt/larakube-cli/
