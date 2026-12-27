@@ -10,9 +10,14 @@ verb="${1:-}"
 [ "$#" -gt 0 ] && shift
 
 case "$verb" in
-    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:apps:restart | cloud:apps:run | cloud:apps:terminal | cloud:apps:files:list | cloud:apps:files:push | cloud:apps:files:remove | cloud:apps:env | cloud:apps:env:set | cloud:apps:parts | cloud:apps:logs | cloud:apps:status | cloud:apps:update | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:guest:quota | cloud:apps:handover | cloud:apps:handback | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run | cloud:cluster:tidy | cloud:cluster:tidy:apply | cloud:router:status | cloud:router:update) ;;
+    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:apps:restart | cloud:apps:run | cloud:apps:terminal | cloud:apps:files:list | cloud:apps:files:push | cloud:apps:files:remove | cloud:apps:env | cloud:apps:env:set | cloud:apps:parts | cloud:apps:logs | cloud:apps:status | cloud:apps:update | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:guest:quota | cloud:apps:handover | cloud:apps:handback | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run | cloud:cluster:tidy | cloud:cluster:tidy:apply | cloud:router:status | cloud:router:update | cloud:repo:create) ;;
     *) fail "verb not allowed: ${verb:-none}" ;;
 esac
+
+# The LaraKube CLI sits beside this script: in /usr/local/bin here, and wherever `larakube-runner-export`
+# put the two when a job runs them inside another image.
+cli="$(dirname "$(readlink -f "$0")")/larakube"
+[ -x "$cli" ] || fail "the LaraKube CLI is missing beside this script"
 
 callback_url="${LARAKUBE_CALLBACK_URL:-}"
 callback_token="${LARAKUBE_CALLBACK_TOKEN:-}"
@@ -31,7 +36,7 @@ cd "$work"
 
 # The LaraKube CLI's global email, as Desktop sets it: Traefik's Let's Encrypt account on a new server.
 if [ -n "${LARAKUBE_ADMIN_EMAIL:-}" ]; then
-    larakube config "--email=$LARAKUBE_ADMIN_EMAIL" > /dev/null 2>&1 || fail "the admin email could not be saved"
+    "$cli" config "--email=$LARAKUBE_ADMIN_EMAIL" > /dev/null 2>&1 || fail "the admin email could not be saved"
 fi
 
 if [ "$verb" = "cloud:create" ]; then
@@ -58,7 +63,7 @@ if [ "$verb" = "cloud:init" ]; then
 fi
 
 set +e
-larakube "$verb" "$@" --json --no-interaction > "$work/stdout"
+"$cli" "$verb" "$@" --json --no-interaction > "$work/stdout"
 exit_code=$?
 set -e
 
@@ -75,7 +80,7 @@ if { [ "$verb" = "cloud:create" ] || [ "$verb" = "cloud:init" ]; } && [ "$exit_c
     printf '{"success":false,"error":"Read access could not be set up."}\n' > "$work/access.json"
     if [ -n "$context" ]; then
         set +e
-        larakube cloud:access:connect "--context=$context" --json --no-interaction > "$work/access.out"
+        "$cli" cloud:access:connect "--context=$context" --json --no-interaction > "$work/access.out"
         set -e
         if tail -n 1 "$work/access.out" | jq -ce 'type == "object"' > /dev/null 2>&1; then
             tail -n 1 "$work/access.out" > "$work/access.json"
