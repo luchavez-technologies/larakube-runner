@@ -78,7 +78,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 http.server.ThreadingHTTPServer(("0.0.0.0", int(sys.argv[2])), Handler).serve_forever()
 PY
 # A job that runs in a builder image takes the CLI and the entrypoint from this one.
-docker run --rm --read-only --cap-drop=ALL --tmpfs /tmp:mode=1777 --entrypoint sh "$image" -c '
+docker run --rm --read-only --cap-drop=ALL --tmpfs /tmp:exec,mode=1777 --entrypoint sh "$image" -c '
     set -e
     mkdir /tmp/export
     larakube-runner-export /tmp/export
