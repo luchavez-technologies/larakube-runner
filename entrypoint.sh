@@ -102,7 +102,7 @@ wait "$follow_pid" 2> /dev/null || true
 if ! tail -n 1 "$work/stdout" | jq -ce 'type == "object"' > /dev/null 2>&1; then
     # PHP prints the reason it stopped (out of memory, for one) on stdout, which is not shown. Only
     # that one line is passed on: the rest of stdout can hold credentials.
-    crash="$(grep -aE '^(PHP )?Fatal error: ' "$work/stdout" | tail -n 1 | sed -E 's/^(PHP )?Fatal error: +//; s/ in (phar:\/\/)?\/.*$//' | cut -c1-200)"
+    crash="$(grep -aE '^(PHP )?Fatal error: ' "$work/stdout" | tail -n 1 | sed -E 's/^(PHP )?Fatal error: +//; s/ in (phar:\/\/)?\/.*$//' | cut -c1-200 || true)"
     if [ -n "$crash" ]; then
         echo "larakube-runner: the LaraKube CLI stopped: $crash" >&2
         jq -cn --arg error "The LaraKube CLI stopped before it finished: $crash" '{success: false, error: $error}' > "$work/stdout"
