@@ -10,7 +10,7 @@ verb="${1:-}"
 [ "$#" -gt 0 ] && shift
 
 case "$verb" in
-    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:apps:restart | cloud:apps:run | cloud:apps:terminal | cloud:apps:files:list | cloud:apps:files:push | cloud:apps:files:remove | cloud:apps:env | cloud:apps:env:set | cloud:apps:parts | cloud:apps:logs | cloud:apps:status | cloud:apps:update | cloud:apps:address:add | cloud:apps:address:remove | cloud:apps:move | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:guest:quota | cloud:apps:handover | cloud:apps:handback | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run | cloud:cluster:tidy | cloud:cluster:tidy:apply | cloud:router:status | cloud:router:update | cloud:repo:create) ;;
+    cloud:create | cloud:init | cloud:destroy | cloud:ssh-keys:sync | cloud:access:connect | cloud:access:bootstrap | cloud:access:disconnect | cloud:apps:install | cloud:apps:remove | cloud:apps:pause | cloud:apps:resume | cloud:apps:restart | cloud:apps:run | cloud:apps:terminal | cloud:apps:files:list | cloud:apps:files:push | cloud:apps:files:remove | cloud:apps:env | cloud:apps:env:set | cloud:apps:parts | cloud:apps:logs | cloud:apps:status | cloud:apps:update | cloud:apps:address:add | cloud:apps:address:remove | cloud:apps:move | cloud:apps:transfer | cloud:dns:connect | cloud:dns:disconnect | cloud:dns:tls | cloud:guest:remove | cloud:guest:show | cloud:guest:quota | cloud:apps:handover | cloud:apps:handback | cloud:app:package | cloud:repo:files | cloud:repo:questions | cloud:suite:run | cloud:cluster:tidy | cloud:cluster:tidy:apply | cloud:router:status | cloud:router:update | cloud:repo:create) ;;
     *) fail "verb not allowed: ${verb:-none}" ;;
 esac
 
@@ -62,10 +62,42 @@ if [ "$verb" = "cloud:init" ]; then
     set -- "${args[@]}"
 fi
 
+# The LaraKube CLI marks the stage it is at with a `::step <key>` line in its log. Each is passed on
+# to LaraKube Cloud so a progress screen can follow the job. The CLI never holds the callback token,
+# so it is sent from here. A step that cannot be delivered is dropped: it never fails or slows a job.
+report_step() {
+    local body timestamp signature
+    body="$(jq -cn --arg step "$1" '{step: $step}')"
+    timestamp="$(date +%s)"
+    signature="$(printf '%s.%s' "$timestamp" "$body" | openssl dgst -sha256 -hmac "$callback_token" -r | cut -d' ' -f1)"
+    curl -fsS --proto '=https,http' --max-time 5 \
+        -H 'Content-Type: application/json' \
+        -H "X-LaraKube-Timestamp: $timestamp" \
+        -H "X-LaraKube-Signature: sha256=$signature" \
+        --data-binary "$body" -o /dev/null "${callback_url%/result}/progress" 2> /dev/null || true
+}
+
+follow_log() {
+    local line
+    while IFS= read -r line || [ -n "$line" ]; do
+        printf '%s\n' "$line" >&2
+        case "$callback_url" in
+            */result) [[ "$line" =~ ^::step\ ([a-z]{1,32})$ ]] && report_step "${BASH_REMATCH[1]}" ;;
+        esac
+    done
+    return 0
+}
+
+exec 3> >(follow_log)
+follow_pid=$!
+
 set +e
-"$cli" "$verb" "$@" --json --no-interaction > "$work/stdout"
+"$cli" "$verb" "$@" --json --no-interaction > "$work/stdout" 2>&3
 exit_code=$?
 set -e
+
+exec 3>&-
+wait "$follow_pid" 2> /dev/null || true
 
 if ! tail -n 1 "$work/stdout" | jq -ce 'type == "object"' > /dev/null 2>&1; then
     printf '{"success":false,"error":"The command produced no result."}\n' > "$work/stdout"

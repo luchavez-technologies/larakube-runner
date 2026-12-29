@@ -23,7 +23,7 @@ docker run --rm --entrypoint bash "$image" -c '
     age --version
     larakube --version | tail -1
     commands="$(larakube list --raw)"
-    for verb in cloud:create cloud:init cloud:destroy cloud:ssh-keys:sync cloud:access:connect cloud:access:disconnect cloud:apps:pause cloud:apps:resume cloud:apps:restart cloud:apps:run cloud:apps:terminal cloud:apps:files:list cloud:apps:files:push cloud:apps:files:remove cloud:apps:env cloud:apps:env:set cloud:apps:parts cloud:apps:logs cloud:apps:status cloud:apps:update cloud:apps:address:add cloud:apps:address:remove cloud:apps:move cloud:dns:connect cloud:dns:disconnect cloud:dns:tls cloud:guest:remove cloud:guest:show cloud:guest:quota cloud:apps:handover cloud:apps:handback cloud:app:package cloud:repo:files cloud:repo:questions cloud:cluster:tidy cloud:cluster:tidy:apply cloud:router:status cloud:router:update cloud:repo:create; do
+    for verb in cloud:create cloud:init cloud:destroy cloud:ssh-keys:sync cloud:access:connect cloud:access:disconnect cloud:apps:pause cloud:apps:resume cloud:apps:restart cloud:apps:run cloud:apps:terminal cloud:apps:files:list cloud:apps:files:push cloud:apps:files:remove cloud:apps:env cloud:apps:env:set cloud:apps:parts cloud:apps:logs cloud:apps:status cloud:apps:update cloud:apps:address:add cloud:apps:address:remove cloud:apps:move cloud:apps:transfer cloud:dns:connect cloud:dns:disconnect cloud:dns:tls cloud:guest:remove cloud:guest:show cloud:guest:quota cloud:apps:handover cloud:apps:handback cloud:app:package cloud:repo:files cloud:repo:questions cloud:cluster:tidy cloud:cluster:tidy:apply cloud:router:status cloud:router:update cloud:repo:create; do
         grep -q "^$verb " <<< "$commands" || { echo "missing command: $verb" >&2; exit 1; }
     done
 '
@@ -55,6 +55,11 @@ case "$1" in
         printf '{"success":true,"kubeconfig":"FAKE-CREDENTIAL-VALUE"}\n'
         ;;
     cloud:destroy) echo '{"success":false,"error":"boom"}'; exit 3 ;;
+    cloud:apps:transfer)
+        [ -z "${LARAKUBE_CALLBACK_TOKEN:-}" ] || exit 8
+        printf '::step copying\n  Copying its data...\n::step not a step\n::step filling\n' >&2
+        printf '{"success":true,"step":"filling"}\n'
+        ;;
     *) exit 0 ;;
 esac
 FAKE
@@ -70,6 +75,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         expected = "sha256=" + hmac.new(token, stamp.encode() + b"." + body, hashlib.sha256).hexdigest()
         ok = hmac.compare_digest(expected, self.headers["X-LaraKube-Signature"])
         data = json.loads(body)
+        if self.path.endswith("/progress"):
+            print(json.dumps({"ok": ok, "step": data["step"]}), flush=True)
+            self.send_response(204 if ok else 401)
+            self.end_headers()
+            return
         print(json.dumps({"ok": ok, "verb": data["verb"], "exit": data["exitCode"], "success": data["result"].get("success"), "access": (data["result"].get("access") or {}).get("success")}), flush=True)
         self.send_response(204 if ok else 401)
         self.end_headers()
@@ -128,10 +138,17 @@ run_with_key() {
 }
 expect 0 run_with_key cloud:init --ip=203.0.113.10 --ssh-key=/secrets/existing.key
 expect 64 run cloud:init --ip=203.0.113.10 --ssh-key=/secrets/missing.key
+# The stages a job marks in its log reach LaraKube Cloud, signed here, before its result does.
+expect 0 run cloud:apps:transfer --app=example
+grep -q 'Copying its data' "$work/output" || { echo "the job log lost its lines" >&2; exit 1; }
 
 python3 -I - "$work/received" <<'PY'
 import json, sys
 rows = [json.loads(line) for line in open(sys.argv[1])]
+steps = [r["step"] for r in rows if "step" in r]
+assert steps == ["copying", "filling"] and rows[-1].get("verb") == "cloud:apps:transfer", rows[-3:]
+assert all(r["ok"] for r in rows)
+rows = [r for r in rows if "step" not in r][:-1]
 want = [("cloud:create", 0, True, True), ("cloud:create", 0, True, False), ("cloud:destroy", 3, False, None), ("cloud:access:disconnect", 70, False, None), ("cloud:init", 0, True, True)]
 got = [(r["verb"], r["exit"], r["success"], r["access"]) for r in rows]
 assert all(r["ok"] for r in rows) and got == want, got
