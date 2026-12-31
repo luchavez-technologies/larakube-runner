@@ -54,6 +54,11 @@ case "$1" in
         [ "$2" = "--context=example" ] || exit 7
         printf '{"success":true,"kubeconfig":"FAKE-CREDENTIAL-VALUE"}\n'
         ;;
+    cloud:apps:status)
+        # Leaves a process behind that holds the log open.
+        sleep 300 &
+        printf '{"success":true}\n'
+        ;;
     cloud:destroy) echo '{"success":false,"error":"boom"}'; exit 3 ;;
     cloud:apps:transfer)
         [ -z "${LARAKUBE_CALLBACK_TOKEN:-}" ] || exit 8
@@ -138,6 +143,10 @@ run_with_key() {
 }
 expect 0 run_with_key cloud:init --ip=203.0.113.10 --ssh-key=/secrets/existing.key
 expect 64 run cloud:init --ip=203.0.113.10 --ssh-key=/secrets/missing.key
+# A process the LaraKube CLI left behind never holds the result back.
+SECONDS=0
+expect 0 run cloud:apps:status --app=example
+[ "$SECONDS" -lt 60 ] || { echo "a leftover process held the job for $SECONDS seconds" >&2; exit 1; }
 # The stages a job marks in its log reach LaraKube Cloud, signed here, before its result does.
 expect 0 run cloud:apps:transfer --app=example
 grep -q 'Copying its data' "$work/output" || { echo "the job log lost its lines" >&2; exit 1; }
@@ -149,7 +158,7 @@ steps = [r["step"] for r in rows if "step" in r]
 assert steps == ["copying", "filling"] and rows[-1].get("verb") == "cloud:apps:transfer", rows[-3:]
 assert all(r["ok"] for r in rows)
 rows = [r for r in rows if "step" not in r][:-1]
-want = [("cloud:create", 0, True, True), ("cloud:create", 0, True, False), ("cloud:destroy", 3, False, None), ("cloud:access:disconnect", 70, False, None), ("cloud:init", 0, True, True)]
+want = [("cloud:create", 0, True, True), ("cloud:create", 0, True, False), ("cloud:destroy", 3, False, None), ("cloud:access:disconnect", 70, False, None), ("cloud:init", 0, True, True), ("cloud:apps:status", 0, True, None)]
 got = [(r["verb"], r["exit"], r["success"], r["access"]) for r in rows]
 assert all(r["ok"] for r in rows) and got == want, got
 PY
