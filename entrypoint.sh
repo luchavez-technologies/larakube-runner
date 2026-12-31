@@ -97,6 +97,13 @@ exit_code=$?
 set -e
 
 exec 3>&-
+# The log ends when every process holding it has. One the LaraKube CLI left behind would hold it until
+# the job's time limit, so the rest of the log gets a moment and then the result goes out.
+for _ in $(seq 1 150); do
+    kill -0 "$follow_pid" 2> /dev/null || break
+    sleep 0.1
+done
+kill "$follow_pid" 2> /dev/null || true
 wait "$follow_pid" 2> /dev/null || true
 
 if ! tail -n 1 "$work/stdout" | jq -ce 'type == "object"' > /dev/null 2>&1; then
