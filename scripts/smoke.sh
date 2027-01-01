@@ -23,7 +23,7 @@ docker run --rm --entrypoint bash "$image" -c '
     age --version
     larakube --version | tail -1
     commands="$(larakube list --raw)"
-    for verb in cloud:create cloud:init cloud:destroy cloud:scale cloud:ssh-keys:sync cloud:access:connect cloud:access:disconnect cloud:apps:pause cloud:apps:resume cloud:apps:restart cloud:apps:resources cloud:apps:resources:set cloud:apps:run cloud:apps:terminal cloud:apps:files:list cloud:apps:files:push cloud:apps:files:remove cloud:apps:env cloud:apps:env:set cloud:apps:parts cloud:apps:logs cloud:apps:status cloud:apps:update cloud:apps:address:add cloud:apps:address:remove cloud:apps:move cloud:apps:transfer cloud:dns:connect cloud:dns:disconnect cloud:dns:tls cloud:guest:remove cloud:guest:show cloud:guest:quota cloud:apps:handover cloud:apps:handback cloud:app:package cloud:repo:files cloud:repo:questions cloud:cluster:tidy cloud:cluster:tidy:apply cloud:router:status cloud:router:update cloud:repo:create; do
+    for verb in cloud:create cloud:init cloud:destroy cloud:scale cloud:ssh-keys:sync cloud:access:connect cloud:access:disconnect cloud:apps:pause cloud:apps:resume cloud:apps:restart cloud:apps:resources:set cloud:apps:run cloud:apps:terminal cloud:apps:files:list cloud:apps:files:push cloud:apps:files:remove cloud:apps:env cloud:apps:env:set cloud:apps:parts cloud:apps:update cloud:apps:address:add cloud:apps:address:remove cloud:apps:move cloud:apps:transfer cloud:dns:connect cloud:dns:disconnect cloud:dns:tls cloud:guest:remove cloud:guest:show cloud:guest:quota cloud:apps:handover cloud:apps:handback cloud:app:package cloud:repo:files cloud:repo:questions cloud:cluster:tidy cloud:cluster:tidy:apply cloud:router:status cloud:router:update cloud:repo:create; do
         grep -q "^$verb " <<< "$commands" || { echo "missing command: $verb" >&2; exit 1; }
     done
 '
@@ -54,7 +54,7 @@ case "$1" in
         [ "$2" = "--context=example" ] || exit 7
         printf '{"success":true,"kubeconfig":"FAKE-CREDENTIAL-VALUE"}\n'
         ;;
-    cloud:apps:status)
+    cloud:apps:parts)
         # Leaves a process behind that holds the log open.
         sleep 300 &
         printf '{"success":true}\n'
@@ -145,7 +145,7 @@ expect 0 run_with_key cloud:init --ip=203.0.113.10 --ssh-key=/secrets/existing.k
 expect 64 run cloud:init --ip=203.0.113.10 --ssh-key=/secrets/missing.key
 # A process the LaraKube CLI left behind never holds the result back.
 SECONDS=0
-expect 0 run cloud:apps:status --app=example
+expect 0 run cloud:apps:parts --app=example
 [ "$SECONDS" -lt 60 ] || { echo "a leftover process held the job for $SECONDS seconds" >&2; exit 1; }
 # The stages a job marks in its log reach LaraKube Cloud, signed here, before its result does.
 expect 0 run cloud:apps:transfer --app=example
@@ -158,7 +158,7 @@ steps = [r["step"] for r in rows if "step" in r]
 assert steps == ["copying", "filling"] and rows[-1].get("verb") == "cloud:apps:transfer", rows[-3:]
 assert all(r["ok"] for r in rows)
 rows = [r for r in rows if "step" not in r][:-1]
-want = [("cloud:create", 0, True, True), ("cloud:create", 0, True, False), ("cloud:destroy", 3, False, None), ("cloud:access:disconnect", 70, False, None), ("cloud:init", 0, True, True), ("cloud:apps:status", 0, True, None)]
+want = [("cloud:create", 0, True, True), ("cloud:create", 0, True, False), ("cloud:destroy", 3, False, None), ("cloud:access:disconnect", 70, False, None), ("cloud:init", 0, True, True), ("cloud:apps:parts", 0, True, None)]
 got = [(r["verb"], r["exit"], r["success"], r["access"]) for r in rows]
 assert all(r["ok"] for r in rows) and got == want, got
 PY
